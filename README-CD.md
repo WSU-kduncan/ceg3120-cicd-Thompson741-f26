@@ -29,30 +29,30 @@ I used my previous cf template but editied to make my instance.
 
 I installed Docker and Git
 
-sudo dnf update -y
+- sudo dnf update -y
 
-sudo dnf install -y git docker
+- sudo dnf install -y git docker
 
-sudo systemctl enable docker
+- sudo systemctl enable docker
 
-sudo systemctl start docker
+- sudo systemctl start docker
 
-sudo usermod -aG docker ec2-user
+- sudo usermod -aG docker ec2-user
 
-docker --version
+- docker --version
 
-docker ps
+- docker ps
 
 
 ### 3. Testing on EC2 Instance
 
 I pulled the latest DockerHub image
 
-docker pull jackthompson/ceg3120-cicd:latest
+- docker pull jackthompson/ceg3120-cicd:latest
 
 I started the container
 
-docker run -d --name ceg3120-web -p 80:80 --restart unless-stopped jackthompson/ceg3120-cicd:latest
+- docker run -d --name ceg3120-web -p 80:80 --restart unless-stopped jackthompson/ceg3120-cicd:latest
 
 The -it flags run a container interactively, while -d runs the container in the background. 
 
@@ -66,11 +66,11 @@ I made a bash script that pulls the latest dockerhub image, removes the old cont
 
 I tested the script with
 
-docker ps
+- docker ps
 
-./CD.sh
+- ./CD.sh
 
-docker ps
+- docker ps
 
 The ID changes seeing script works.
 
@@ -82,15 +82,15 @@ The ID changes seeing script works.
 
 I downloaded and installed it using
 
-cd /tmp
+- cd /tmp
 
-curl -fLO https://github.com/adnanh/webhook/releases/latest/download/webhook-linux-amd64.tar.gz
+- curl -fLO https://github.com/adnanh/webhook/releases/latest/download/webhook-linux-amd64.tar.gz
 
-tar -xzf webhook-linux-amd64.tar.gz
+- tar -xzf webhook-linux-amd64.tar.gz
 
-sudo install -m 755 webhook-linux-amd64/webhook /usr/local/bin/webhook
+- sudo install -m 755 webhook-linux-amd64/webhook /usr/local/bin/webhook
 
-webhook -version
+- webhook -version
 
 I made hooks.json
 
@@ -100,13 +100,13 @@ It validates X-Hub-Signature-256 header using a secret and checks the github act
 
 I verified it loaded using
 
-webhook -hooks /etc/webhook/hooks.json -verbose -port 9000
+- webhook -hooks /etc/webhook/hooks.json -verbose -port 9000
 
 It showed that the redeploy-webhook hook was listening on port 9000.
 
 I looked at webhook logs using
 
-sudo journalctl -u webhook -f
+- sudo journalctl -u webhook -f
 
 They showed when the payloads were received and if the trigger rules were right and if the deployment script ran.
 
@@ -122,20 +122,72 @@ The service runs webhook as ec2-user and loads the hooks.json file and listens o
 
 I started the service using
 
-sudo systemctl daemon-reload
+- sudo systemctl daemon-reload
 
-sudo systemctl enable webhook
+- sudo systemctl enable webhook
 
-sudo systemctl start webhook
+- sudo systemctl start webhook
 
-sudo systemctl status webhook
+- sudo systemctl status webhook
 
 I rebooted the instance and saw the service was still active.
 
 To see that the service was getting payloads and running the script I used
 
-sudo journalctl -u webhook -n 40 --no-pager
+- sudo journalctl -u webhook -n 40 --no-pager
 
-docker ps
+- docker ps
 
 [webhook.service](deployment/webhook.service)
+
+## Part 3 - Send a Payload
+
+### 1. Configuring a GitHub Webhook
+
+I went to the repo and selected settings, webhooks, add webhook.
+
+I used the following
+
+- Payload URL - http://52.203.144.160:9000/hooks/redeploy-webhook
+- Content type - application/json
+- Secret - the secret used in hooks.json.
+- Event - workflow runs
+- Active - enabled
+
+I chose workflow_run event so it sends when an actions workflow changes status.
+
+This event instead of push because a push could cause deployment script before actions finishes.
+
+I saw successful delivery by looking at recent deliveries in the webhook settings.
+
+I checked logs on the instance using
+
+- sudo journalctl -u webhook -n 40 --no-pager
+
+- docker ps
+
+It uses a shared secret and the X-Hub-Signature-256 header for payloads from github.
+
+I tested an unauthorized request using
+
+- curl -i -X POST -H "Content-Type: application/json" -H "X-Hub-Signature-256: sha256=invalid" -d '{"action":"completed","workflow_run":{"conclusion":"success","name":"Docker Semantic Versioning"}}' http://52.203.144.160:9000/hooks/redeploy-webhook
+
+The request gave a HTTP 500 error and the logs showed invalid payload signature.
+
+I chanhed the website and pushed a new tag
+
+Github actions built and pushed the image to dockerhub. The webhook then triggered the script on my instance.
+
+I saw the website updated and the container ID changed without me using the  script.
+
+### 2. GitHub Webhooks vs. DockerHub Webhooks
+
+Github webhooks send payloads when some events happen in a repo, like a push or a workflow run. For me deployment happens after the actions workflow completes fully.
+
+Dockerhub webhooks send payloads when an image is pushed to a dockerhub repo.
+
+Github webhooks use shared secrets and a signature to see that a payload is verified.
+
+Dockerhub does not have a signature validation method for repository webhooks.
+
+I used github webhooks because I can have the payload signature and check that the workflow completed before deploying the updated image.
