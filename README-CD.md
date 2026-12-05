@@ -15,6 +15,8 @@ Github actions builds and pushes the docker images to dockerhub, while a listene
 - Docker: Runs the website in a container.
 - Webhook - Gets and validates payloads from github.
 
+![alt text](images/ThompsonCDDiagram.png)
+
 ## Part 1 - Script a Refresh
 
 ### 1. EC2 Instance Details
@@ -35,6 +37,8 @@ I used my previous cf template but editied to make my instance.
 - Port 80: Allows all to access website.
 - Port 9000: Allows GitHub webhook IPs and my IP to access the listener.
 
+![alt text](images/ThompsonCD1.png)
+
 ### 2. Docker Setup on EC2
 
 I installed Docker and Git
@@ -53,6 +57,7 @@ I installed Docker and Git
 
 - docker ps
 
+![alt text](images/ThompsonCD2.png)
 
 ### 3. Testing on EC2 Instance
 
@@ -70,6 +75,8 @@ I recommend using -d after testing so that the website will continue to run afte
 
 I verified the container was on using docker ps and going to website at http://52.203.144.160.
 
+![alt text](images/ThompsonCD3.png)
+
 ### 4. Scripting Container Application Refresh
 
 I made a bash script that pulls the latest dockerhub image, removes the old container, and starts a container using the new image.
@@ -83,6 +90,10 @@ I tested the script with
 - docker ps
 
 The ID changes seeing script works.
+
+![alt text](images/ThompsonCD4.png)
+
+![alt text](images/ThompsonCD5.png)
 
 [CD.sh](deployment/CD.sh)
 
@@ -114,6 +125,8 @@ I verified it loaded using
 
 It showed that the redeploy-webhook hook was listening on port 9000.
 
+![alt text](images/ThompsonCD6.png)
+
 I looked at webhook logs using
 
 - sudo journalctl -u webhook -f
@@ -142,11 +155,17 @@ I started the service using
 
 I rebooted the instance and saw the service was still active.
 
+![alt text](images/ThompsonCD7.png)
+
 To see that the service was getting payloads and running the script I used
 
 - sudo journalctl -u webhook -n 40 --no-pager
 
 - docker ps
+
+![alt text](images/ThompsonCD81.png)
+
+![alt text](images/ThompsonCD82.png)
 
 [webhook.service](deployment/webhook.service)
 
@@ -184,11 +203,17 @@ I tested an unauthorized request using
 
 The request gave a HTTP 500 error and the logs showed invalid payload signature.
 
+![alt text](images/ThompsonCD9.png)
+
 I chanhed the website and pushed a new tag
 
 Github actions built and pushed the image to dockerhub. The webhook then triggered the script on my instance.
 
 I saw the website updated and the container ID changed without me using the  script.
+
+![alt text](images/ThompsonCD10.png)
+
+![alt text](images/ThompsonCD11.png)
 
 ### 2. GitHub Webhooks vs. DockerHub Webhooks
 
@@ -201,3 +226,17 @@ Github webhooks use shared secrets and a signature to see that a payload is veri
 Dockerhub does not have a signature validation method for repository webhooks.
 
 I used github webhooks because I can have the payload signature and check that the workflow completed before deploying the updated image.
+
+## Resources 
+
+- [Github API metadata](https://api.github.com/meta) - Used to for webhook IP ranges for security group.
+
+- [adnanh/webhook](https://github.com/adnanh/webhook) - Used to download webhook on my instance.
+
+- [Webhook hook examples](https://github.com/adnanh/webhook/blob/master/docs/Hook-Examples.md) - Used as a template for my hooks.json file.
+
+- [Homelab webhook](https://nicholaswilde.io/homelab/tools/webhook/) - Used as a template for my webhook.service file.
+
+- [Lucidchart](https://lucid.co/lucidchart) - Used for the diagram.
+
+
