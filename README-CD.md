@@ -1,9 +1,19 @@
-Continuous Deployment
+# Continuous Deployment
+
+## Overview
 
 The goal of this project is to have automatic deployments of updated Docker images to an AWS instance using Github webhooks.
 
 Github actions builds and pushes the docker images to dockerhub, while a listener on the instance gets notifications and runs a script to update the container.
 
+### Tools Used
+
+- Github - Stores project files.
+- Github actions - Builds and pushes docker images to dockerhub.
+- Dockerhub - Stores docker images.
+- AWS - Hosts the website and webhook listener.
+- Docker: Runs the website in a container.
+- Webhook - Gets and validates payloads from github.
 
 ## Part 1 - Script a Refresh
 
