@@ -1,0 +1,16 @@
+[Unit]
+Description=Webhook Listener
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=ec2-user
+WorkingDirectory=/home/ec2-user
+ExecStart=/usr/local/bin/webhook -hooks /etc/webhook/hooks.json -verbose -port 9000
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
