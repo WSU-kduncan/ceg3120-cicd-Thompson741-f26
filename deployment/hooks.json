@@ -1,0 +1,76 @@
+[
+  {
+    "id": "redeploy-webhook",
+    "execute-command": "/home/ec2-user/CD.sh",
+    "command-working-directory": "/home/ec2-user",
+    "pass-arguments-to-command":
+    [
+      {
+        "source": "payload",
+        "name": "workflow_run.head_sha"
+      },
+      {
+        "source": "payload",
+        "name": "workflow_run.actor.login"
+      },
+      {
+        "source": "payload",
+        "name": "workflow_run.name"
+      }
+    ],
+    "trigger-rule":
+    {
+      "and":
+      [
+        {
+          "match":
+          {
+            "type": "payload-hmac-sha256",
+            "secret": "not here :) ",
+            "parameter":
+            {
+              "source": "header",
+              "name": "X-Hub-Signature-256"
+            }
+          }
+        },
+        {
+          "match":
+          {
+            "type": "value",
+            "value": "completed",
+            "parameter":
+            {
+              "source": "payload",
+              "name": "action"
+            }
+          }
+        },
+        {
+          "match":
+          {
+            "type": "value",
+            "value": "success",
+            "parameter":
+            {
+              "source": "payload",
+              "name": "workflow_run.conclusion"
+            }
+          }
+        },
+        {
+          "match":
+          {
+            "type": "value",
+            "value": "Docker Build and Push",
+            "parameter":
+            {
+              "source": "payload",
+              "name": "workflow_run.name"
+            }
+          }
+        }
+      ]
+    }
+  }
+]
